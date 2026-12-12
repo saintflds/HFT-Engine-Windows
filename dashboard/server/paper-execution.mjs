@@ -186,7 +186,11 @@ export function paperExecutionPlugin({
           return req.method === 'GET' ? send(200, kill.status()) : send(405, { error: 'Use GET.' });
         }
         if (req.method !== 'POST') return send(405, { error: 'Use POST.' });
-        if (req.headers.origin !== (env.HFTENGINE_DASHBOARD_ORIGIN || 'http://127.0.0.1:5180')) {
+        // Same loopback dashboard whether opened as 127.0.0.1 or localhost;
+        // isolated test servers may add their origin via HFTENGINE_DASHBOARD_ORIGIN.
+        const allowedOrigins = ['http://127.0.0.1:5180', 'http://localhost:5180'];
+        if (env.HFTENGINE_DASHBOARD_ORIGIN) allowedOrigins.push(env.HFTENGINE_DASHBOARD_ORIGIN);
+        if (!allowedOrigins.includes(req.headers.origin)) {
           if (pathname === control + '/reset') kill.denyReset('Foreign dashboard origin.');
           return send(403, { error: 'Use the local HFTENGINE dashboard.' });
         }

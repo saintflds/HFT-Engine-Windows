@@ -99,10 +99,13 @@ export function journalPlugin(store=new JournalStore()) {
         return send({profile:await store.profile(symbol),folder:store.folder});
       }
       if(req.method!=='POST')return send({error:'Unsupported method.'},405);
-      // The origin guard keeps the 5180 launcher default; isolated test servers may set
-      // HFTENGINE_DASHBOARD_ORIGIN to their own port (never used by the real launcher).
-      const allowedOrigin=process.env.HFTENGINE_DASHBOARD_ORIGIN||'http://127.0.0.1:5180';
-      if(req.headers.origin!==allowedOrigin)return send({error:'Use the local HFTENGINE dashboard.'},403);
+      // The origin guard allows the local dashboard on the 5180 launcher port,
+      // whether the tab is opened as 127.0.0.1 or localhost (same loopback host).
+      // Isolated test servers may add their own origin via HFTENGINE_DASHBOARD_ORIGIN
+      // (never set by the real launcher). Every other origin is rejected.
+      const allowedOrigins=['http://127.0.0.1:5180','http://localhost:5180'];
+      if(process.env.HFTENGINE_DASHBOARD_ORIGIN)allowedOrigins.push(process.env.HFTENGINE_DASHBOARD_ORIGIN);
+      if(!allowedOrigins.includes(req.headers.origin))return send({error:'Use the local HFTENGINE dashboard.'},403);
       const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>2*1024*1024)return send({error:'Journal batch too large.'},413);chunks.push(chunk);}
       const batch=JSON.parse(Buffer.concat(chunks).toString('utf8'));
       // Unsupported contracts are rejected deterministically (422 + code) BEFORE append
